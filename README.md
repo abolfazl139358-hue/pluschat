@@ -14,7 +14,7 @@
 
 | قابلیت | در این برنامه | کجا ببینید |
 |---|---|---|
-| **ورود و ثبت‌نام** | ایمیل و رمز، و کد یک‌بارمصرف پیامکی با شمارهٔ ۰۹… ؛ تمدید خودکار نشست، بازگشت از لینک ایمیل تأیید | [`src/lib/arianet/auth.ts`](src/lib/arianet/auth.ts) · [مستندات](https://docs.ariaservice.net/baas/auth-api) |
+| **ورود و ثبت‌نام** | ایمیل و رمز، و در صورت تمایل ورود مهمان (Anonymous) بدون ایمیل؛ تمدید خودکار نشست، بازگشت از لینک ایمیل تأیید | [`src/lib/arianet/auth.ts`](src/lib/arianet/auth.ts) · [مستندات](https://docs.ariaservice.net/baas/auth-api) |
 | **Database و RLS** | Table یادداشت‌ها؛ هر کاربر فقط Rowهای خودش را می‌خواند، می‌سازد، ویرایش و حذف می‌کند | [`arianet/migrations/0001_notes.sql`](arianet/migrations/0001_notes.sql) · [مستندات](https://docs.ariaservice.net/baas/rest-api) |
 | **Storage** | تصویر هر یادداشت در Bucket خصوصی `note-images`، در پوشهٔ خود کاربر؛ نمایش با Signed URL | [`arianet/migrations/0002_note_images_policies.sql`](arianet/migrations/0002_note_images_policies.sql) · [مستندات](https://docs.ariaservice.net/baas/storage-api) |
 | **Realtime** | تغییر در یک تب یا دستگاه بی‌درنگ در بقیه دیده می‌شود (Postgres Changes با رعایت RLS) | [`src/lib/arianet/realtime.ts`](src/lib/arianet/realtime.ts) · [مستندات](https://docs.ariaservice.net/baas/realtime) |
@@ -40,7 +40,22 @@
 
 > **نکتهٔ ایمیل تأیید:** پس از اولین Deploy، آدرس سایت را در `site_url` فایل `arianet/config.toml` بگذارید (نمونه‌اش در فایل هست) تا لینک ایمیل‌های تأیید و بازیابی به سایت شما برگردد.
 >
-> **ورود با پیامک** در Planهای دارای پیامک خودکار روشن است و برنامه تب «کد پیامکی» را فقط وقتی نشان می‌دهد که Project آن را داشته باشد.
+> **ورود مهمان:** با `anonymous_enabled = true` در `arianet/config.toml` دکمهٔ «ورود به‌عنوان مهمان» نمایش داده می‌شود: یک حساب موقت با یک کلیک، بدون فرستادن ایمیل یا پیامک. ورود با پیامک در این برنامه نیست و `phone_enabled = false` آن را برای Project هم خاموش نگه می‌دارد.
+
+### اختیاری: پاک‌سازی خودکار برای نسخهٔ نمایشی عمومی
+
+اگر نسخه‌ای از برنامه را برای همه باز می‌گذارید، بهتر است محتوای کاربران ماندگار نباشد. الگوی پیشنهادی (در [نسخهٔ نمایشی](https://github.com/ariaservice/arianet-notes-demo) پیاده شده است):
+
+- ورود فقط مهمان: `anonymous_enabled = true`، و `email_enabled = false` و `phone_enabled = false` تا هیچ ایمیل یا پیامکی فرستاده نشود.
+- یک Migration با تابع SQL که یادداشت‌های قدیمی‌تر از چند دقیقه را حذف می‌کند، و یک Cron در `config.toml` که آن را هر دقیقه اجرا می‌کند:
+
+  ```toml
+  [cron.demo-notes-cleanup]
+  schedule = "* * * * *"
+  sql = "select public.demo_delete_old_notes();"
+  ```
+
+- برای تصاویر، حذف ردیف `storage.objects` با SQL کافی نیست: فایل باید با Storage API حذف شود. یک Function (با کلید Service Role، از «تنظیمات Function‌ها») فایل‌های قدیمی را با `DELETE /storage/v1/object/<bucket>` و کاربران مهمان قدیمی را با `DELETE /auth/v1/admin/users/<id>` حذف می‌کند، و یک Cron با `[cron.<name>.http]` آن را هر دقیقه صدا می‌زند.
 
 ## اجرای محلی
 
@@ -121,7 +136,7 @@ arianet baas functions deploy note-stats
 
 **Notes** is a small but complete Persian (RTL) app on [Arianet BaaS](https://docs.ariaservice.net/baas/overview), made to be read and used as a template. It shows:
 
-- **Auth**: email and password, one-time SMS codes (Iranian `09…` numbers), session refresh, the email link's return.
+- **Auth**: email and password, optional guest (anonymous) sign-in that sends no email or SMS, session refresh, the email link's return. Phone sign-in is off (`phone_enabled = false`).
 - **Database with row level security**: a `notes` table where every user reads and writes only their own rows.
 - **Storage**: one image per note in the private `note-images` bucket, each user limited to their own folder, shown through signed URLs.
 - **Realtime**: Postgres Changes keep every open tab and device in sync, still filtered by RLS.
@@ -131,5 +146,7 @@ arianet baas functions deploy note-stats
 **Deploy:** click **Use this template**, then in the Arianet panel open your BaaS project → **Git و Deploy** → **اتصال با GitHub**, pick the new repository and confirm (Vite is detected: `npm run build`, output `dist`). `ARIANET_BAAS_URL` and `ARIANET_BAAS_ANON_KEY` are set during the build automatically.
 
 **Local development:** `npm i && cp .env.example .env` (fill in the URL and anon key from the panel's «API Keys و اتصال»), then `npm run dev`. `npm run build` type-checks the app and the functions and builds `dist`.
+
+**Optional, for a public demo:** sign in as guests only (`anonymous_enabled = true`, `email_enabled = false`, `phone_enabled = false`), delete old notes with a SQL function run by a `[cron]` job, and delete old images and guest users through the Storage and Auth admin APIs from a Function that a `[cron.<name>.http]` job calls; deleting `storage.objects` rows with SQL alone leaves the files behind. [arianet-notes-demo](https://github.com/ariaservice/arianet-notes-demo) does exactly this.
 
 All API calls go through a small dependency-free client in [`src/lib/arianet`](src/lib/arianet), one file per API. Documentation: [docs.ariaservice.net/baas](https://docs.ariaservice.net/baas/overview). License: [MIT](LICENSE).

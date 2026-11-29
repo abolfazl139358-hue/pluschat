@@ -81,7 +81,7 @@ function renderUser(session: Session | null): void {
   if (!session) {
     return
   }
-  const who = session.user.email || session.user.phone || 'حساب شما'
+  const who = session.user.email || (session.user.is_anonymous ? 'مهمان' : 'حساب شما')
   const out = h('button', { type: 'button', class: 'btn btn-small btn-ghost' }, icon('logout'), 'خروج')
   out.addEventListener('click', async () => {
     out.disabled = true

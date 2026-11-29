@@ -7,9 +7,12 @@
 [auth]
 email_enabled = true
 disable_signup = false
+# The app does not sign in by SMS, so phone sign-in is off: nobody can use the project's
+# /auth/v1/otp endpoint to send text messages.
+phone_enabled = false
+# true adds a «ورود به‌عنوان مهمان» button: a temporary (anonymous) account in one click, with no
+# email or message sent. The app reads /auth/v1/settings and shows only the methods that are on.
 anonymous_enabled = false
-# Sign-in with a one-time SMS code is on by default on plans that include SMS. The app asks
-# /auth/v1/settings and shows the «کد پیامکی» tab only when the project has it.
 #
 # Where links in sign-up and password emails return to. Put your production site here once you
 # know it (previews of other branches are allowed automatically):
